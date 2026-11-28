@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Star, BookOpen, Users, Clock, ChevronRight, Link2, Briefcase } from "lucide-react";
+import { Star, BookOpen, Users, Clock, ChevronRight, Link2 } from "lucide-react";
 import EnrollModal from "@/components/shared/EnrollModal";
 
 export interface CourseCard {
@@ -19,7 +19,7 @@ export interface CourseCard {
   price: string;
 }
 
-const COURSES_DATA: CourseCard[] = [
+const DEFAULT_COURSES: CourseCard[] = [
   {
     id: 1,
     category: "Video Editing",
@@ -59,63 +59,42 @@ const COURSES_DATA: CourseCard[] = [
     duration: "04 Months",
     price: "₹4,499",
   },
-  {
-    id: 4,
-    category: "Personal & Financial Growth",
-    image: "/images/course1.jpg",
-    lessons: "45 Lessons",
-    rating: 5,
-    title: "Knowledge Mastery",
-    description:
-      "Build high-ticket Affiliate Marketing revenue streams and unlock magnetic confidence through advanced Personality Development.",
-    seats: "95 Enrolled",
-    duration: "03 Months",
-    price: "₹3,499",
-  },
-  {
-    id: 5,
-    category: "Business & Sales",
-    image: "/images/course2.jpg",
-    lessons: "55 Lessons",
-    rating: 5,
-    title: "Business Mastery",
-    description:
-      "Master critical problem solving, psychological selling techniques to sell anything, high-ticket sales closing, and elite objection handling.",
-    seats: "105 Enrolled",
-    duration: "04 Months",
-    price: "₹4,999",
-  },
-  {
-    id: 6,
-    category: "Performance Marketing",
-    image: "/images/course3.jpg",
-    lessons: "50 Lessons",
-    rating: 5,
-    title: "Facebook Ads Mastery",
-    description:
-      "Run highly profitable Meta & Facebook Ads. Master pixel setup, custom & lookalike audience targeting, ad creatives, and ROAS scaling.",
-    seats: "130 Enrolled",
-    duration: "03 Months",
-    price: "₹3,999",
-  },
-  {
-    id: 7,
-    category: "PPC Advertising",
-    image: "/images/course-ai.jpg",
-    lessons: "50 Lessons",
-    rating: 5,
-    title: "Google Ads Mastery",
-    description:
-      "Dominate Google Search, YouTube Video Ads, and Performance Max campaigns with intent keyword targeting and conversion tracking.",
-    seats: "115 Enrolled",
-    duration: "03 Months",
-    price: "₹3,999",
-  },
 ];
 
 export default function CoursesSection() {
+  const [courses, setCourses] = useState<CourseCard[]>(DEFAULT_COURSES);
   const [selectedCourseId, setSelectedCourseId] = useState<number>(1);
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
+
+  useEffect(() => {
+    const loadCourses = async () => {
+      try {
+        const res = await fetch("/api/courses", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          const items = data.data || [];
+          const mapped: CourseCard[] = items.map((c: any, idx: number) => ({
+            id: c.id,
+            category: c.category,
+            image: c.imageUrl || DEFAULT_COURSES[idx % DEFAULT_COURSES.length].image,
+            lessons: `${c.modules?.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0) || 0} Lessons`,
+            rating: 5,
+            title: c.title,
+            description: c.description || "",
+            seats: "0 Enrolled",
+            duration: c.duration,
+            price: c.price ? `₹${Number(c.price).toLocaleString()}` : "₹0",
+          }));
+          if (mapped.length > 0) {
+            setCourses(mapped);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load courses:", err);
+      }
+    };
+    loadCourses();
+  }, []);
 
   const handleOpenEnroll = (courseId: number) => {
     setSelectedCourseId(courseId);
@@ -128,7 +107,6 @@ export default function CoursesSection() {
         {/* Section Header */}
         <div className="text-center mb-8 md:mb-12 max-w-3xl mx-auto space-y-3">
 
-
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#19232B] font-[family-name:var(--font-yantramanav)] leading-tight">
             Explore Our <span className="text-[#116E63]">Top Courses</span>
           </h2>
@@ -140,7 +118,7 @@ export default function CoursesSection() {
 
         {/* Course Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {COURSES_DATA.map((course) => (
+          {courses.map((course) => (
             <div
               key={course.id}
               className="bg-white rounded-xl p-4 sm:p-5 shadow-lg hover:shadow-2xl transition-all duration-300 border border-slate-100 flex flex-col justify-between group"

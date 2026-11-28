@@ -4,15 +4,20 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { BookOpen, GraduationCap, Award, ChevronRight, Headphones } from "lucide-react";
-import { getCmsData, CMS_UPDATE_EVENT, AboutContentConfig, DEFAULT_CMS_DATA } from "../../lib/cmsData";
+import { fetchCmsData, CMS_UPDATE_EVENT, AboutContentConfig, DEFAULT_CMS_DATA } from "../../lib/cmsData";
 
 export default function AboutSection() {
   const [about, setAbout] = useState<AboutContentConfig>(DEFAULT_CMS_DATA.aboutSection);
 
   useEffect(() => {
-    setAbout(getCmsData().aboutSection);
-    const handleUpdate = () => {
-      setAbout(getCmsData().aboutSection);
+    const load = async () => {
+      const cms = await fetchCmsData();
+      setAbout(cms.aboutSection);
+    };
+    load();
+    const handleUpdate = async () => {
+      const cms = await fetchCmsData();
+      setAbout(cms.aboutSection);
     };
     window.addEventListener(CMS_UPDATE_EVENT, handleUpdate);
     return () => window.removeEventListener(CMS_UPDATE_EVENT, handleUpdate);

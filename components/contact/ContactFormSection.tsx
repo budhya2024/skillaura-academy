@@ -39,7 +39,7 @@ export default function ContactFormSection() {
     return cleaned.length >= 10 && cleaned.length <= 15;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors = { name: "", email: "", mobile: "", message: "" };
     let hasError = false;
@@ -79,7 +79,7 @@ export default function ContactFormSection() {
 
     // 1. Save Inquiry to platform storage for Super Admin
     try {
-      addContactInquiry({
+      await addContactInquiry({
         name: formData.name.trim(),
         email: formData.email.trim(),
         mobile: formData.mobile.trim(),

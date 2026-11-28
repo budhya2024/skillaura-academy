@@ -21,7 +21,7 @@ import {
   FaInstagram,
   FaWhatsapp,
 } from "react-icons/fa6";
-import { getCmsData, CMS_UPDATE_EVENT, WebsiteCmsData, DEFAULT_CMS_DATA } from "../../lib/cmsData";
+import { fetchCmsData, CMS_UPDATE_EVENT, WebsiteCmsData, DEFAULT_CMS_DATA } from "../../lib/cmsData";
 
 import HeaderSearch from "./HeaderSearch";
 import EnrollModal from "./EnrollModal";
@@ -69,9 +69,14 @@ export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
-    setCms(getCmsData());
-    const handleUpdate = () => {
-      setCms(getCmsData());
+    const load = async () => {
+      const cms = await fetchCmsData();
+      setCms(cms);
+    };
+    load();
+    const handleUpdate = async () => {
+      const cms = await fetchCmsData();
+      setCms(cms);
     };
     window.addEventListener(CMS_UPDATE_EVENT, handleUpdate);
     return () => window.removeEventListener(CMS_UPDATE_EVENT, handleUpdate);

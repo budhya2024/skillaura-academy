@@ -8,6 +8,7 @@ interface EnrollModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultCourseId?: number;
+  userId?: number;
 }
 
 const COURSES = [
@@ -19,13 +20,14 @@ const COURSES = [
   { id: 7, name: "Google Ads Mastery", price: "₹3,999", duration: "03 Months" },
 ];
 
-export default function EnrollModal({ isOpen, onClose, defaultCourseId = 1 }: EnrollModalProps) {
+export default function EnrollModal({ isOpen, onClose, defaultCourseId = 1, userId }: EnrollModalProps) {
   const [selectedCourseId, setSelectedCourseId] = useState(defaultCourseId);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [mobile, setMobile] = useState("");
   const [errors, setErrors] = useState({ name: "", email: "", mobile: "" });
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [enrollError, setEnrollError] = useState("");
   const [submittedData, setSubmittedData] = useState({
     name: "",
     email: "",
@@ -88,7 +90,7 @@ export default function EnrollModal({ isOpen, onClose, defaultCourseId = 1 }: En
 
   const selectedCourse = COURSES.find((c) => c.id === Number(selectedCourseId)) || COURSES[0];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors = { name: "", email: "", mobile: "" };
     let hasError = false;
@@ -121,6 +123,37 @@ export default function EnrollModal({ isOpen, onClose, defaultCourseId = 1 }: En
 
     setErrors({ name: "", email: "", mobile: "" });
 
+    // If user is logged in, enroll via API
+    if (userId) {
+      try {
+        const res = await fetch(`/api/courses/${selectedCourseId}/enroll?userId=${userId}`, {
+          method: "POST",
+        });
+
+        if (!res.ok) {
+          const errData = await res.json();
+          setEnrollError(errData.error || "Enrollment failed. Please try again.");
+          return;
+        }
+
+        const data = await res.json();
+        setSubmittedData({
+          name: name.trim(),
+          email: email.trim(),
+          mobile: mobile.trim(),
+          courseName: selectedCourse.name,
+          coursePrice: selectedCourse.price,
+          courseDuration: selectedCourse.duration,
+        });
+        setIsSubmitted(true);
+        return;
+      } catch (err) {
+        setEnrollError("Network error. Please try again.");
+        return;
+      }
+    }
+
+    // Fallback: WhatsApp enrollment for public visitors
     const currentDate = new Date().toLocaleString("en-IN", {
       dateStyle: "medium",
       timeStyle: "short",
@@ -345,6 +378,12 @@ export default function EnrollModal({ isOpen, onClose, defaultCourseId = 1 }: En
                   <strong className="text-[#116E63] font-bold">100% Freelancing Support:</strong> Every active student who masters skills will be provided with live freelance client work and project opportunities.
                 </p>
               </div>
+
+              {enrollError && (
+                <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-medium rounded-md p-3 flex items-start gap-2.5">
+                  <span className="text-rose-600 font-bold">Enrollment Error:</span> {enrollError}
+                </div>
+              )}
 
               {/* SUBMIT ENROLLMENT BUTTON */}
               <div className="pt-2">

@@ -24,19 +24,13 @@ export default function SuperAdminInquiriesManager() {
   const [notification, setNotification] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ContactInquiry | null>(null);
 
-  const loadInquiries = () => {
-    setInquiries(getContactInquiries());
+  const loadInquiries = async () => {
+    const data = await getContactInquiries();
+    setInquiries(data);
   };
 
   useEffect(() => {
     loadInquiries();
-    const handleUpdate = () => loadInquiries();
-    window.addEventListener("skillaura_inquiries_updated", handleUpdate);
-    window.addEventListener("storage", handleUpdate);
-    return () => {
-      window.removeEventListener("skillaura_inquiries_updated", handleUpdate);
-      window.removeEventListener("storage", handleUpdate);
-    };
   }, []);
 
   const showNotification = (msg: string) => {
@@ -44,9 +38,9 @@ export default function SuperAdminInquiriesManager() {
     setTimeout(() => setNotification(null), 3000);
   };
 
-  const handleToggleStatus = (inq: ContactInquiry) => {
+  const handleToggleStatus = async (inq: ContactInquiry) => {
     const nextStatus = inq.status === "unread" ? "read" : "unread";
-    updateInquiryStatus(inq.id, nextStatus);
+    await updateInquiryStatus(inq.id, nextStatus);
     showNotification(`Marked as ${nextStatus}`);
     loadInquiries();
   };
@@ -55,9 +49,9 @@ export default function SuperAdminInquiriesManager() {
     setDeleteTarget(inq);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
-    deleteContactInquiry(deleteTarget.id);
+    await deleteContactInquiry(deleteTarget.id);
     showNotification(`Message from "${deleteTarget.name}" deleted`);
     setDeleteTarget(null);
     loadInquiries();

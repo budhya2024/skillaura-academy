@@ -27,7 +27,7 @@ import {
 import {
   WebsiteCmsData,
   DEFAULT_CMS_DATA,
-  getCmsData,
+  fetchCmsData,
   saveCmsData,
   resetCmsData,
   HeroSlideItem,
@@ -55,19 +55,23 @@ export default function SuperAdminCMS() {
 
   // Load CMS data on mount
   useEffect(() => {
-    setCms(getCmsData());
+    const load = async () => {
+      const cms = await fetchCmsData();
+      setCms(cms);
+    };
+    load();
   }, []);
 
-  const handleSaveAll = (e?: React.FormEvent) => {
+  const handleSaveAll = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    saveCmsData(cms);
+    await saveCmsData(cms);
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
 
-  const handleResetDefaults = () => {
+  const handleResetDefaults = async () => {
     if (confirm("Reset all public website content back to factory defaults?")) {
-      const def = resetCmsData();
+      const def = await resetCmsData();
       setCms(def);
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);

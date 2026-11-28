@@ -4,16 +4,21 @@ import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, BookOpen } from "lucide-react";
-import { getCmsData, CMS_UPDATE_EVENT, HeroSlideItem, DEFAULT_CMS_DATA } from "../../lib/cmsData";
+import { fetchCmsData, CMS_UPDATE_EVENT, HeroSlideItem, DEFAULT_CMS_DATA } from "../../lib/cmsData";
 
 export default function HeroSlider() {
   const [slides, setSlides] = useState<HeroSlideItem[]>(DEFAULT_CMS_DATA.heroSlides);
   const [currentSlide, setCurrentSlide] = useState(0);
 
   useEffect(() => {
-    setSlides(getCmsData().heroSlides);
-    const handleUpdate = () => {
-      setSlides(getCmsData().heroSlides);
+    const load = async () => {
+      const cms = await fetchCmsData();
+      setSlides(cms.heroSlides);
+    };
+    load();
+    const handleUpdate = async () => {
+      const cms = await fetchCmsData();
+      setSlides(cms.heroSlides);
     };
     window.addEventListener(CMS_UPDATE_EVENT, handleUpdate);
     return () => window.removeEventListener(CMS_UPDATE_EVENT, handleUpdate);

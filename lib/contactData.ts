@@ -1,5 +1,5 @@
 export interface ContactInquiry {
-  id: string;
+  id: string; // inquiryId (e.g. "inq-101")
   name: string;
   email: string;
   mobile: string;
@@ -10,128 +10,119 @@ export interface ContactInquiry {
   status: "unread" | "read";
 }
 
-export const INITIAL_CONTACT_INQUIRIES: ContactInquiry[] = [
-  {
-    id: "inq-101",
-    name: "Rohan Sharma",
-    email: "rohan.sharma99@gmail.com",
-    mobile: "+91 98765 43210",
-    subject: "Digital Marketing & Performance Ads Enrollment",
-    message: "I want to enroll in the Digital Marketing course. Does it cover practical campaigns on Facebook Ads and Google Ads? Can I access classes from mobile?",
-    createdAt: "Today, 10:24 AM",
-    timestamp: Date.now() - 1000 * 60 * 45,
-    status: "unread",
-  },
-  {
-    id: "inq-102",
-    name: "Priya Patel",
-    email: "priya.patel.creatives@gmail.com",
-    mobile: "+91 97654 32109",
-    subject: "Video Editing Mastery Software Requirements",
-    message: "Are Premiere Pro and CapCut included in the curriculum? Also, do I need a high-end laptop or can I start with 8GB RAM?",
-    createdAt: "Today, 09:15 AM",
-    timestamp: Date.now() - 1000 * 60 * 120,
-    status: "unread",
-  },
-  {
-    id: "inq-103",
-    name: "Aniket Verma",
-    email: "aniket.verma.growth@gmail.com",
-    mobile: "+91 96543 21098",
-    subject: "Affiliate Referral Link & Commission Payouts",
-    message: "I purchased Business Mastery yesterday. How do I get my unique sponsor link to start inviting members, and when are the 60% direct commissions settled?",
-    createdAt: "Yesterday, 04:40 PM",
-    timestamp: Date.now() - 1000 * 60 * 60 * 18,
-    status: "read",
-  },
-  {
-    id: "inq-104",
-    name: "Sneha Reddy",
-    email: "sneha.reddy.design@gmail.com",
-    mobile: "+91 95432 10987",
-    subject: "Graphic Design Certification Inquiry",
-    message: "Is the certificate verified and verifiable by employers? Also what portfolio projects are created during the logo and branding modules?",
-    createdAt: "Yesterday, 02:10 PM",
-    timestamp: Date.now() - 1000 * 60 * 60 * 22,
-    status: "read",
-  },
-  {
-    id: "inq-105",
-    name: "Amit Kulkarni",
-    email: "amit.kulkarni88@gmail.com",
-    mobile: "+91 94321 09876",
-    subject: "Direct UPI / Google Pay Payment Option",
-    message: "Can I transfer the course fee directly via UPI QR code or phone number? Need admission confirmation immediately.",
-    createdAt: "2 days ago",
-    timestamp: Date.now() - 1000 * 60 * 60 * 48,
-    status: "unread",
-  },
-];
+const API_BASE = "/api/contact/inquiries";
 
-const STORAGE_KEY = "skillAuraContactInquiries";
-
-export const getContactInquiries = (): ContactInquiry[] => {
-  if (typeof window === "undefined") return INITIAL_CONTACT_INQUIRIES;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_CONTACT_INQUIRIES));
-      return INITIAL_CONTACT_INQUIRIES;
-    }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : INITIAL_CONTACT_INQUIRIES;
-  } catch (e) {
-    console.error("Failed to parse contact inquiries from localStorage", e);
-    return INITIAL_CONTACT_INQUIRIES;
+/**
+ * Fetch all contact inquiries (super-admin).
+ */
+export async function getContactInquiries(): Promise<ContactInquiry[]> {
+  if (typeof window === "undefined") {
+    return [];
   }
-};
-
-export const saveContactInquiries = (inquiries: ContactInquiry[]): void => {
-  if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(inquiries));
-    window.dispatchEvent(new Event("skillaura_inquiries_updated"));
-    window.dispatchEvent(new Event("storage"));
+    const res = await fetch(API_BASE, { cache: "no-store" });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const items = data.data || [];
+    return items.map((item: any) => ({
+      id: item.inquiryId,
+      name: item.name,
+      email: item.email,
+      mobile: item.mobile,
+      subject: item.subject,
+      message: item.message,
+      createdAt: item.createdAt,
+      timestamp: new Date(item.createdAt).getTime(),
+      status: item.status,
+    }));
   } catch (e) {
-    console.error("Failed to save contact inquiries to localStorage", e);
+    console.error("Failed to fetch contact inquiries", e);
+    return [];
   }
-};
+}
 
-export const addContactInquiry = (
+/**
+ * Submit a new contact inquiry (public).
+ */
+export async function addContactInquiry(
   inquiry: Omit<ContactInquiry, "id" | "createdAt" | "timestamp" | "status">
-): ContactInquiry => {
-  const current = getContactInquiries();
-  const dateStr = new Date().toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+): Promise<ContactInquiry | null> {
+  try {
+    const res = await fetch(API_BASE, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(inquiry),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || "Failed to submit inquiry");
+    }
+    const data = await res.json();
+    const item = data.data;
+    return {
+      id: item.inquiryId,
+      name: item.name,
+      email: item.email,
+      mobile: item.mobile,
+      subject: item.subject,
+      message: item.message,
+      createdAt: item.createdAt,
+      timestamp: new Date(item.createdAt).getTime(),
+      status: item.status,
+    };
+  } catch (e) {
+    console.error("Failed to add contact inquiry", e);
+    return null;
+  }
+}
 
-  const newInquiry: ContactInquiry = {
-    ...inquiry,
-    id: `inq-${Date.now()}`,
-    createdAt: dateStr,
-    timestamp: Date.now(),
-    status: "unread",
-  };
-
-  const updated = [newInquiry, ...current];
-  saveContactInquiries(updated);
-  return newInquiry;
-};
-
-export const updateInquiryStatus = (
+/**
+ * Update inquiry status (super-admin).
+ */
+export async function updateInquiryStatus(
   id: string,
   status: "unread" | "read"
-): void => {
-  const current = getContactInquiries();
-  const updated = current.map((item) =>
-    item.id === id ? { ...item, status } : item
-  );
-  saveContactInquiries(updated);
-};
+): Promise<void> {
+  try {
+    // Find the inquiry by inquiryId to get the numeric DB id
+    const inquiries = await getContactInquiries();
+    const inquiry = inquiries.find((i) => i.id === id);
+    if (!inquiry) return;
 
-export const deleteContactInquiry = (id: string): void => {
-  const current = getContactInquiries();
-  const updated = current.filter((item) => item.id !== id);
-  saveContactInquiries(updated);
-};
+    // We need the numeric DB id. Fetch from API to get it
+    const res = await fetch(API_BASE, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    const items = data.data || [];
+    const dbItem = items.find((i: any) => i.inquiryId === id);
+    if (!dbItem) return;
+
+    await fetch(`${API_BASE}/${dbItem.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+  } catch (e) {
+    console.error("Failed to update inquiry status", e);
+  }
+}
+
+/**
+ * Delete an inquiry (super-admin).
+ */
+export async function deleteContactInquiry(id: string): Promise<void> {
+  try {
+    const res = await fetch(API_BASE, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    const items = data.data || [];
+    const dbItem = items.find((i: any) => i.inquiryId === id);
+    if (!dbItem) return;
+
+    await fetch(`${API_BASE}/${dbItem.id}`, {
+      method: "DELETE",
+    });
+  } catch (e) {
+    console.error("Failed to delete contact inquiry", e);
+  }
+}

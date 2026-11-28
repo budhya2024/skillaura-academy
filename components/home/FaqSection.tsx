@@ -2,16 +2,21 @@
 
 import React, { useState, useEffect } from "react";
 import { ChevronDown, HelpCircle } from "lucide-react";
-import { getCmsData, CMS_UPDATE_EVENT, FaqContentItem, DEFAULT_CMS_DATA } from "../../lib/cmsData";
+import { fetchCmsData, CMS_UPDATE_EVENT, FaqContentItem, DEFAULT_CMS_DATA } from "../../lib/cmsData";
 
 export default function FaqSection() {
   const [faqs, setFaqs] = useState<FaqContentItem[]>(DEFAULT_CMS_DATA.faqs);
   const [openId, setOpenId] = useState<number | null>(1);
 
   useEffect(() => {
-    setFaqs(getCmsData().faqs);
-    const handleUpdate = () => {
-      setFaqs(getCmsData().faqs);
+    const load = async () => {
+      const cms = await fetchCmsData();
+      setFaqs(cms.faqs);
+    };
+    load();
+    const handleUpdate = async () => {
+      const cms = await fetchCmsData();
+      setFaqs(cms.faqs);
     };
     window.addEventListener(CMS_UPDATE_EVENT, handleUpdate);
     return () => window.removeEventListener(CMS_UPDATE_EVENT, handleUpdate);

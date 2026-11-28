@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { BookOpen, GraduationCap, UserCheck, Trophy } from "lucide-react";
-import { getCmsData, CMS_UPDATE_EVENT, CounterMetricItem, DEFAULT_CMS_DATA } from "../../lib/cmsData";
+import { fetchCmsData, CMS_UPDATE_EVENT, CounterMetricItem, DEFAULT_CMS_DATA } from "../../lib/cmsData";
 
 const ICON_MAP = [GraduationCap, BookOpen, UserCheck, Trophy];
 
@@ -10,9 +10,14 @@ export default function CounterSection() {
   const [counters, setCounters] = useState<CounterMetricItem[]>(DEFAULT_CMS_DATA.counterMetrics);
 
   useEffect(() => {
-    setCounters(getCmsData().counterMetrics);
-    const handleUpdate = () => {
-      setCounters(getCmsData().counterMetrics);
+    const load = async () => {
+      const cms = await fetchCmsData();
+      setCounters(cms.counterMetrics);
+    };
+    load();
+    const handleUpdate = async () => {
+      const cms = await fetchCmsData();
+      setCounters(cms.counterMetrics);
     };
     window.addEventListener(CMS_UPDATE_EVENT, handleUpdate);
     return () => window.removeEventListener(CMS_UPDATE_EVENT, handleUpdate);

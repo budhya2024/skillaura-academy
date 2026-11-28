@@ -271,45 +271,105 @@ export const DEFAULT_CMS_DATA: WebsiteCmsData = {
 const STORAGE_KEY = "skillaura_public_cms_data_v1";
 export const CMS_UPDATE_EVENT = "skillaura_cms_update";
 
+const CMS_BLOCK_KEYS: (keyof WebsiteCmsData)[] = [
+  "announcement",
+  "promoVoucher",
+  "heroSlides",
+  "counterMetrics",
+  "aboutSection",
+  "faqs",
+  "testimonials",
+  "contactInfo",
+];
+
+/**
+ * Synchronous: returns DEFAULT_CMS_DATA for instant client-side render.
+ * For server-side rendering, use getCmsDataServer().
+ */
 export function getCmsData(): WebsiteCmsData {
+  return DEFAULT_CMS_DATA;
+}
+
+/**
+ * Async: fetch CMS blocks from the public API (client-side).
+ */
+export async function fetchCmsData(): Promise<WebsiteCmsData> {
   if (typeof window === "undefined") {
     return DEFAULT_CMS_DATA;
   }
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_CMS_DATA;
-    const parsed = JSON.parse(raw);
+    const res = await fetch("/api/cms/blocks", { cache: "no-store" });
+    if (!res.ok) return DEFAULT_CMS_DATA;
+    const data = await res.json();
+    const blocks = (data.data || {}) as Record<string, unknown>;
     return {
       ...DEFAULT_CMS_DATA,
-      ...parsed,
-      announcement: { ...DEFAULT_CMS_DATA.announcement, ...(parsed.announcement || {}) },
-      promoVoucher: { ...DEFAULT_CMS_DATA.promoVoucher, ...(parsed.promoVoucher || {}) },
-      aboutSection: { ...DEFAULT_CMS_DATA.aboutSection, ...(parsed.aboutSection || {}) },
-      contactInfo: { ...DEFAULT_CMS_DATA.contactInfo, ...(parsed.contactInfo || {}) },
-      heroSlides: parsed.heroSlides?.length ? parsed.heroSlides : DEFAULT_CMS_DATA.heroSlides,
-      counterMetrics: parsed.counterMetrics?.length ? parsed.counterMetrics : DEFAULT_CMS_DATA.counterMetrics,
-      faqs: parsed.faqs?.length ? parsed.faqs : DEFAULT_CMS_DATA.faqs,
-      testimonials: parsed.testimonials?.length ? parsed.testimonials : DEFAULT_CMS_DATA.testimonials,
+      ...blocks,
+      announcement: {
+        ...DEFAULT_CMS_DATA.announcement,
+        ...((blocks.announcement as Partial<AnnouncementConfig>) || {}),
+      },
+      promoVoucher: {
+        ...DEFAULT_CMS_DATA.promoVoucher,
+        ...((blocks.promoVoucher as Partial<PromoVoucherConfig>) || {}),
+      },
+      aboutSection: {
+        ...DEFAULT_CMS_DATA.aboutSection,
+        ...((blocks.aboutSection as Partial<AboutContentConfig>) || {}),
+      },
+      contactInfo: {
+        ...DEFAULT_CMS_DATA.contactInfo,
+        ...((blocks.contactInfo as Partial<ContactInfoConfig>) || {}),
+      },
+      heroSlides: Array.isArray(blocks.heroSlides)
+        ? (blocks.heroSlides as HeroSlideItem[])
+        : DEFAULT_CMS_DATA.heroSlides,
+      counterMetrics: Array.isArray(blocks.counterMetrics)
+        ? (blocks.counterMetrics as CounterMetricItem[])
+        : DEFAULT_CMS_DATA.counterMetrics,
+      faqs: Array.isArray(blocks.faqs)
+        ? (blocks.faqs as FaqContentItem[])
+        : DEFAULT_CMS_DATA.faqs,
+      testimonials: Array.isArray(blocks.testimonials)
+        ? (blocks.testimonials as TestimonialContentItem[])
+        : DEFAULT_CMS_DATA.testimonials,
     };
   } catch {
     return DEFAULT_CMS_DATA;
   }
 }
 
-export function saveCmsData(data: WebsiteCmsData): void {
+/**
+ * Save CMS blocks via the super-admin API (client-side).
+ * Dispatches CMS_UPDATE_EVENT so all tabs refresh.
+ */
+export async function saveCmsData(data: WebsiteCmsData): Promise<void> {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    for (const key of CMS_BLOCK_KEYS) {
+      await fetch("/api/super-admin/cms/blocks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ blockKey: key, blockValue: data[key] }),
+      });
+    }
     window.dispatchEvent(new Event(CMS_UPDATE_EVENT));
   } catch (err) {
     console.error("Failed to save CMS data:", err);
   }
 }
 
-export function resetCmsData(): WebsiteCmsData {
+/**
+ * Reset all CMS blocks to defaults via the API.
+ */
+export async function resetCmsData(): Promise<WebsiteCmsData> {
   if (typeof window !== "undefined") {
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      for (const key of CMS_BLOCK_KEYS) {
+        await fetch(`/api/super-admin/cms/blocks/${key}`, {
+          method: "DELETE",
+        });
+      }
       window.dispatchEvent(new Event(CMS_UPDATE_EVENT));
     } catch (err) {
       console.error("Failed to reset CMS data:", err);

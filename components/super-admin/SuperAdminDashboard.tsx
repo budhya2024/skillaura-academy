@@ -13,10 +13,6 @@ import SuperAdminKYCManager from "./SuperAdminKYCManager";
 import SuperAdminProfileSettings from "./SuperAdminProfileSettings";
 import SuperAdminInquiriesManager from "./SuperAdminInquiriesManager";
 import SuperAdminNotificationDropdown from "./SuperAdminNotificationDropdown";
-import { ENROLLED_COURSES_DATA } from "../../lib/coursesData";
-import { MOCK_DOWNLINE_LIST, MOCK_PAYOUTS } from "../../lib/networkData";
-import { getKycRecords } from "../../lib/kycData";
-import { getContactInquiries } from "../../lib/contactData";
 import ThemeToggle from "../shared/ThemeToggle";
 import {
   Menu,
@@ -30,32 +26,29 @@ import {
 export default function SuperAdminDashboard() {
   const [activeTab, setActiveTab] = useState<SuperAdminTab>("overview");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [pendingKycCount, setPendingKycCount] = useState(4);
-  const [unreadInquiriesCount, setUnreadInquiriesCount] = useState(0);
+  const [dashboardStats, setDashboardStats] = useState({
+    totalStudents: 0,
+    totalCourses: 0,
+    pendingKyc: 0,
+    unreadInquiries: 0,
+    pendingPayouts: 0,
+    totalCommissionsPaid: 0,
+  });
 
   useEffect(() => {
-    const updateCount = () => {
-      const records = getKycRecords();
-      setPendingKycCount(records.filter((k) => k.status === "pending").length);
-
-      const inqs = getContactInquiries();
-      setUnreadInquiriesCount(inqs.filter((i) => i.status === "unread").length);
+    const fetchStats = async () => {
+      try {
+        const res = await fetch("/api/super-admin/dashboard", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          setDashboardStats(data.data || {});
+        }
+      } catch (err) {
+        console.error("Failed to fetch dashboard stats:", err);
+      }
     };
-
-    updateCount();
-    window.addEventListener("skillaura_kyc_updated", updateCount);
-    window.addEventListener("skillaura_inquiries_updated", updateCount);
-    window.addEventListener("storage", updateCount);
-    return () => {
-      window.removeEventListener("skillaura_kyc_updated", updateCount);
-      window.removeEventListener("skillaura_inquiries_updated", updateCount);
-      window.removeEventListener("storage", updateCount);
-    };
+    fetchStats();
   }, []);
-
-  const pendingPayoutCount = MOCK_PAYOUTS.filter((p) => p.status === "pending").length;
-  const totalStudents = MOCK_DOWNLINE_LIST.length;
-  const totalCourses = ENROLLED_COURSES_DATA.length;
 
   const getTabTitle = () => {
     switch (activeTab) {
@@ -87,9 +80,9 @@ export default function SuperAdminDashboard() {
         setActiveTab={setActiveTab}
         isMobileOpen={isMobileSidebarOpen}
         setIsMobileOpen={setIsMobileSidebarOpen}
-        pendingPayoutCount={pendingPayoutCount}
-        pendingKycCount={pendingKycCount}
-        unreadInquiriesCount={unreadInquiriesCount}
+        pendingPayoutCount={dashboardStats.pendingPayouts}
+        pendingKycCount={dashboardStats.pendingKyc}
+        unreadInquiriesCount={dashboardStats.unreadInquiries}
       />
 
       {/* 2. Main Workspace (Offset for Left Sidebar with lg:pl-64) */}
@@ -160,10 +153,10 @@ export default function SuperAdminDashboard() {
           {activeTab === "overview" && (
             <SuperAdminOverview
               onNavigate={setActiveTab}
-              pendingPayoutCount={pendingPayoutCount}
-              pendingKycCount={pendingKycCount}
-              totalStudents={totalStudents}
-              totalCourses={totalCourses}
+              pendingPayoutCount={dashboardStats.pendingPayouts}
+              pendingKycCount={dashboardStats.pendingKyc}
+              totalStudents={dashboardStats.totalStudents}
+              totalCourses={dashboardStats.totalCourses}
             />
           )}
 

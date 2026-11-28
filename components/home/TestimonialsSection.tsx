@@ -5,7 +5,7 @@ import { Star } from "lucide-react";
 import { FaQuoteLeft } from "react-icons/fa6";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Pagination } from "swiper/modules";
-import { getCmsData, CMS_UPDATE_EVENT, TestimonialContentItem, DEFAULT_CMS_DATA } from "../../lib/cmsData";
+import { fetchCmsData, CMS_UPDATE_EVENT, TestimonialContentItem, DEFAULT_CMS_DATA } from "../../lib/cmsData";
 
 import "swiper/css";
 import "swiper/css/pagination";
@@ -14,9 +14,14 @@ export default function TestimonialsSection() {
   const [testimonials, setTestimonials] = useState<TestimonialContentItem[]>(DEFAULT_CMS_DATA.testimonials);
 
   useEffect(() => {
-    setTestimonials(getCmsData().testimonials);
-    const handleUpdate = () => {
-      setTestimonials(getCmsData().testimonials);
+    const load = async () => {
+      const cms = await fetchCmsData();
+      setTestimonials(cms.testimonials);
+    };
+    load();
+    const handleUpdate = async () => {
+      const cms = await fetchCmsData();
+      setTestimonials(cms.testimonials);
     };
     window.addEventListener(CMS_UPDATE_EVENT, handleUpdate);
     return () => window.removeEventListener(CMS_UPDATE_EVENT, handleUpdate);

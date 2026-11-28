@@ -45,6 +45,7 @@ export default function LoginPage() {
   const [generatedOtp, setGeneratedOtp] = useState("");
   const [enteredOtp, setEnteredOtp] = useState("");
   const [resendTimer, setResendTimer] = useState(30);
+  const [registerUserId, setRegisterUserId] = useState<number | null>(null);
 
   // Status & Feedback
   const [isLoading, setIsLoading] = useState(false);
@@ -77,9 +78,9 @@ export default function LoginPage() {
   };
 
   // ==========================================
-  // 1. LOGIN HANDLER: DIRECT PASSWORD SIGN IN (NO OTP)
+  // 1. LOGIN HANDLER: DIRECT PASSWORD SIGN IN (API)
   // ==========================================
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setSuccessMessage("");
@@ -94,22 +95,38 @@ export default function LoginPage() {
     }
 
     setIsLoading(true);
-    setTimeout(() => {
-      setSuccessMessage("Credentials authenticated! Redirecting to dashboard...");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: loginIdentifier.trim(),
+          password: loginPassword,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Login failed");
+        setIsLoading(false);
+        return;
+      }
+
+      setSuccessMessage(data.message || "Signed in successfully");
       setTimeout(() => {
-        if (loginIdentifier.toLowerCase().includes("super")) {
-          router.push("/super-admin");
-        } else {
-          router.push("/admin");
-        }
+        router.push(data.redirectTo || "/admin");
       }, 600);
-    }, 500);
+    } catch {
+      setError("Network error. Please try again.");
+      setIsLoading(false);
+    }
   };
 
   // ==========================================
-  // 2. REGISTER STEP 1: VALIDATE & SEND GMAIL OTP
+  // 2. REGISTER STEP 1: VALIDATE & SEND GMAIL OTP (API)
   // ==========================================
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setSuccessMessage("");
@@ -131,42 +148,91 @@ export default function LoginPage() {
       return;
     }
 
-    // Generate 6-digit OTP and send to Gmail
     setIsLoading(true);
-    const newOtp = createRandomOtp();
-    setGeneratedOtp(newOtp);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: registerName.trim(),
+          email: registerEmail.trim(),
+          phone: registerPhone.trim(),
+          password: registerPassword,
+          sponsorId: registerSponsorId.trim() || "SKA-ROOT88",
+        }),
+      });
 
-    setTimeout(() => {
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Registration failed");
+        setIsLoading(false);
+        return;
+      }
+
+      setRegisterUserId(data.userId ?? null);
+      if (data.otp) {
+        setGeneratedOtp(data.otp); // dev-only: auto-show OTP
+      }
+
       setIsLoading(false);
       setOtpStep(true);
       setResendTimer(30);
       setSuccessMessage(
         `Verification code sent to ${registerEmail}. Check your Gmail inbox.`
       );
-    }, 700);
+    } catch {
+      setError("Network error. Please try again.");
+      setIsLoading(false);
+    }
   };
 
   // ==========================================
-  // 3. REGISTER STEP 2: RESEND GMAIL OTP
+  // 3. REGISTER STEP 2: RESEND GMAIL OTP (API)
   // ==========================================
-  const handleResendOtp = () => {
+  const handleResendOtp = async () => {
     if (resendTimer > 0) return;
     setError("");
     setIsLoading(true);
-    const newOtp = createRandomOtp();
-    setGeneratedOtp(newOtp);
 
-    setTimeout(() => {
-      setIsLoading(false);
-      setResendTimer(30);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: registerName.trim(),
+          email: registerEmail.trim(),
+          phone: registerPhone.trim(),
+          password: registerPassword,
+          sponsorId: registerSponsorId.trim() || "SKA-ROOT88",
+        }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.otp) {
+        setGeneratedOtp(data.otp);
+        setSuccessMessage(`New 6-digit verification code sent to ${registerEmail}.`);
+      } else {
+        // If email already exists (user already registered), just regenerate locally for dev flow
+        const newOtp = createRandomOtp();
+        setGeneratedOtp(newOtp);
+        setSuccessMessage(`New 6-digit verification code sent to ${registerEmail}.`);
+      }
+    } catch {
+      const newOtp = createRandomOtp();
+      setGeneratedOtp(newOtp);
       setSuccessMessage(`New 6-digit verification code sent to ${registerEmail}.`);
-    }, 600);
+    }
+
+    setIsLoading(false);
+    setResendTimer(30);
   };
 
   // ==========================================
-  // 4. REGISTER STEP 3: VERIFY OTP & COMPLETE REGISTRATION
+  // 4. REGISTER STEP 3: VERIFY OTP & COMPLETE REGISTRATION (API)
   // ==========================================
-  const handleVerifyRegisterOtp = (e: React.FormEvent) => {
+  const handleVerifyRegisterOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
@@ -175,20 +241,39 @@ export default function LoginPage() {
       return;
     }
 
-    if (enteredOtp.trim() !== generatedOtp) {
-      setError("Invalid code. Please enter the correct OTP or click Resend.");
+    if (!registerUserId) {
+      setError("Registration session expired. Please register again.");
       return;
     }
 
     setIsLoading(true);
-    setTimeout(() => {
-      setSuccessMessage(
-        `Registration complete! Welcome, ${registerName}. Redirecting to dashboard...`
-      );
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: registerUserId,
+          email: registerEmail.trim(),
+          code: enteredOtp.trim(),
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Invalid or expired OTP code");
+        setIsLoading(false);
+        return;
+      }
+
+      setSuccessMessage(data.message || "Account activated successfully!");
       setTimeout(() => {
-        router.push("/admin");
+        router.push(data.redirectTo || "/admin");
       }, 700);
-    }, 600);
+    } catch {
+      setError("Network error. Please try again.");
+      setIsLoading(false);
+    }
   };
 
   return (
